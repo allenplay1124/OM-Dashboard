@@ -5,6 +5,7 @@ import { Lang, resolveLanguage, t, weekdays } from './i18n';
 import { OMDashboardSettings } from './settings';
 import { collectHeatmap, renderHeatmap } from './heatmap';
 import { collectGraph, mountGraph } from './graph';
+import { openQuickJumpModal } from './quickJump';
 import { collectRecentNotes, collectRecentTasks, RecentNote, RecentTask, recentSignature } from './recent';
 import { collectTagCloud, renderTagCloud } from './tags';
 
@@ -251,6 +252,9 @@ export class OMDashboardView extends ItemView {
 			['file-plus', t(lang, 'newNote'), () => this.createNote(lang)],
 			['folder-plus', t(lang, 'newProject'), () => this.runDotpm('new-project', lang)],
 			['list-todo', t(lang, 'newTask'), () => this.runDotpm('new-task', lang)],
+			['file-text', t(lang, 'goToNote'), () => openQuickJumpModal(this.app, this.settings, 'note', lang)],
+			['folder-open', t(lang, 'goToProject'), () => openQuickJumpModal(this.app, this.settings, 'project', lang)],
+			['list-checks', t(lang, 'goToTask'), () => openQuickJumpModal(this.app, this.settings, 'task', lang)],
 		];
 		const grid = card.createDiv({ cls: 'om-actions-grid' });
 		for (const [icon, label, action] of actions) {

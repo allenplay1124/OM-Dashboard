@@ -14,7 +14,7 @@ A custom Dashboard view that turns Obsidian into a personal workspace: see today
 
 - **Header**: Configurable background image and greeting. It shows "Good morning / Good afternoon / Good evening" based on the current time, followed by your configured nickname (06:00–10:59 morning, 11:00–17:59 afternoon, 18:00–05:59 evening). Type a keyword in the search box and press Enter to open Obsidian's global search with the keyword prefilled.
 - **Date card**: Shows today's year, month, day, and weekday (follows the system language).
-- **Quick add**: Create a note, project, or task.
+- **Quick actions**: Create a note, project, or task.
 - **Statistics**: Shows note, project, and task counts. Tasks are grouped by status and priority; if dotpm defines colors, a matching color dot appears before each group.
 - **Notes heatmap**: The left card in the second row shows how often notes were created over the last 12 months.
 - **Graph**: The right card in the second row shows links between notes. Click a node to open its note; node colors follow the accent color setting.

@@ -1,4 +1,4 @@
-import { App } from 'obsidian';
+import { App, PaneType, TFile } from 'obsidian';
 
 export interface DotpmOption {
 	id: string;
@@ -12,9 +12,16 @@ export interface DotpmMeta {
 	priorities: DotpmOption[];
 }
 
+type DotpmPlugin = {
+	settings?: Record<string, unknown>;
+	router?: {
+		openTask?: (state: { filePath: string }) => Promise<void>;
+	};
+};
+
 type DotpmHost = App & {
 	plugins?: {
-		plugins?: Record<string, { settings?: Record<string, unknown> }>;
+		plugins?: Record<string, DotpmPlugin>;
 	};
 };
 
@@ -43,4 +50,24 @@ export function readDotpmMeta(app: App): DotpmMeta | null {
 	const priorities = parseOptions(settings['priorities']);
 	if (!statuses.length && !priorities.length) return null;
 	return { statuses, priorities };
+}
+
+/** Open a task in dotpm's task view, falling back to its markdown file if dotpm is absent. */
+export async function openDotpmTask(
+	app: App,
+	file: TFile,
+	newLeaf: PaneType | boolean,
+): Promise<void> {
+	const plugin = (app as DotpmHost).plugins?.plugins?.['project-manager'];
+	if (plugin?.router?.openTask && !newLeaf) {
+		await plugin.router.openTask({ filePath: file.path });
+		return;
+	}
+	if (plugin) {
+		const leaf = app.workspace.getLeaf(newLeaf || 'tab');
+		await leaf.setViewState({ type: 'pm-task', state: { filePath: file.path } });
+		await app.workspace.revealLeaf(leaf);
+		return;
+	}
+	await app.workspace.getLeaf(newLeaf).openFile(file);
 }

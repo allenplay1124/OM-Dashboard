@@ -19,21 +19,21 @@ export interface RecentTask {
 
 const FALLBACK_COMPLETE_STATUSES = new Set(['done', 'cancelled']);
 
-function asText(value: unknown): string {
+export function asText(value: unknown): string {
 	if (typeof value === 'string') return value.trim();
 	if (typeof value === 'number') return String(value);
 	return '';
 }
 
 /* "[[LVL專案|LVL專案]]" → "LVL專案"; plain strings pass through. */
-function linkText(value: unknown): string {
+export function linkText(value: unknown): string {
 	const text = asText(value);
 	const match = text.match(/^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/);
 	if (!match) return text;
 	return (match[2] ?? match[1] ?? '').trim();
 }
 
-function formatDate(value: unknown): string {
+export function formatDate(value: unknown): string {
 	if (value instanceof Date && !Number.isNaN(value.getTime())) {
 		return value.toISOString().slice(0, 10);
 	}
@@ -50,11 +50,7 @@ function formatProgress(value: unknown): string {
 	return `${Math.round(num)}%`;
 }
 
-export function collectRecentNotes(
-	app: App,
-	settings: OMDashboardSettings,
-	limit = 10,
-): RecentNote[] {
+export function collectAllNotes(app: App, settings: OMDashboardSettings): RecentNote[] {
 	const root = settings.notesRoot.trim().replace(/^\/+|\/+$/g, '');
 	const prefix = root ? `${root}/` : '';
 
@@ -66,8 +62,7 @@ export function collectRecentNotes(
 			if (prefix && !file.path.startsWith(prefix)) return false;
 			return true;
 		})
-		.sort((a, b) => b.stat.mtime - a.stat.mtime)
-		.slice(0, limit);
+		.sort((a, b) => b.stat.mtime - a.stat.mtime);
 
 	return notes.map((file) => {
 		const parent = file.parent;
@@ -78,6 +73,14 @@ export function collectRecentNotes(
 			title: file.basename,
 		};
 	});
+}
+
+export function collectRecentNotes(
+	app: App,
+	settings: OMDashboardSettings,
+	limit = 10,
+): RecentNote[] {
+	return collectAllNotes(app, settings).slice(0, limit);
 }
 
 export function collectRecentTasks(app: App, limit = 10): RecentTask[] {
