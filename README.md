@@ -19,8 +19,10 @@ A custom Dashboard view that turns Obsidian into a personal workspace: see today
 - **Notes heatmap**: The left card in the second row shows how often notes were created over the last 12 months.
 - **Graph**: The right card in the second row shows links between notes. Click a node to open its note; node colors follow the accent color setting.
 - **Recent notes**: The left card in the third row lists the 10 most recently updated notes as `folder/title`. Click an entry to open it.
-- **Recent tasks**: The middle card in the third row lists the 10 incomplete tasks with the nearest due dates. The first line shows `project/task`; the second line shows start date, due date, and progress in smaller text. Click an entry to open it.
+- **Recent tasks**: The middle card in the third row lists the 10 incomplete tasks with the nearest due dates. The first line shows `project/task`; the second line shows start date, due date, and progress in smaller text. Click an entry to open it in dotpm's task panel.
 - **Tag cloud**: The right card in the third row scales font size by tag usage and renders text with a rainbow gradient. Click a tag to open Obsidian's global search with `tag:#tag` prefilled.
+- **RSS cards**: Three RSS reader cards. Set a title and feed URL for each card in settings; the card lists up to 10 entries with title and date, and clicking an entry opens the article. Supports RSS 2.0 and Atom; feeds are cached for 10 minutes.
+- **Background effects**: Choose Off, Snowflakes, or Cherry blossoms in settings. Animated particles drift behind the cards and pile up at the bottom edge and on top of each card. Colors follow the light/dark theme, the animation pauses when the window is hidden, and it respects the system reduce-motion setting.
 - **Live updates**: The dashboard refreshes within about one second after a file is created, deleted, or renamed, or after note content changes.
 
 ### Requirements
