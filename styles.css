@@ -73,7 +73,7 @@
 	color: #1e3a5f;
 	background: rgba(255, 255, 255, 0.88);
 	border: 1px solid rgba(30, 58, 95, 0.25);
-	border-radius: 3px;
+	border-radius: 5px;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
@@ -92,7 +92,7 @@
 	color: #1e3a5f;
 	background: transparent;
 	border: 0;
-	border-radius: 3px;
+	border-radius: 5px;
 	box-shadow: none;
 	font-size: 15px;
 	font-weight: 500;
@@ -128,7 +128,7 @@
 	background: var(--background-secondary);
 	border: 1px solid var(--background-modifier-border);
 	border-top: 2px solid var(--om-accent);
-	border-radius: 3px;
+	border-radius: 5px;
 }
 
 .om-card-title {
