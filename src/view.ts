@@ -1,8 +1,9 @@
 import { App, ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
+import { mountBackgroundEffect } from './backgroundEffect';
 import { countDashboard, DashboardCounts } from './counters';
 import { DotpmOption, readDotpmMeta } from './dotpm';
 import { Lang, resolveLanguage, t, weekdays } from './i18n';
-import { normalizeRssFeeds, OMDashboardSettings } from './settings';
+import { normalizeBackgroundEffect, normalizeRssFeeds, OMDashboardSettings } from './settings';
 import { collectHeatmap, renderHeatmap } from './heatmap';
 import { collectGraph, mountGraph } from './graph';
 import { openQuickJumpModal } from './quickJump';
@@ -108,6 +109,9 @@ export class OMDashboardView extends ItemView {
 		const root = this.contentEl;
 		root.empty();
 		root.addClass('om-dashboard');
+		root.removeClass('om-effect-snow', 'om-effect-sakura');
+		const effect = normalizeBackgroundEffect(this.settings.backgroundEffect);
+		if (effect !== 'none') root.addClass(`om-effect-${effect}`);
 		root.style.setProperty('--om-accent', this.getAccentColor());
 		const lang = resolveLanguage(this.settings.language);
 
@@ -153,6 +157,8 @@ export class OMDashboardView extends ItemView {
 		for (const [index, feed] of normalizeRssFeeds(this.settings.rssFeeds).entries()) {
 			renderRssCard(cards.createDiv({ cls: 'om-card om-rss-card' }), feed, index, lang);
 		}
+
+		this.cleanups.push(mountBackgroundEffect(root, effect));
 	}
 
 	private renderHero(root: HTMLElement, lang: Lang): void {

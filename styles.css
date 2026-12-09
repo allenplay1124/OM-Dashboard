@@ -2,7 +2,8 @@
 	--om-accent: #2f6f6b;
 	--om-gold: #a9762f;
 	--om-serif: Georgia, 'Times New Roman', 'Noto Serif TC', serif;
-	padding-bottom: 32px;
+	position: relative;
+	padding: 0 0 32px;
 }
 
 .theme-dark .om-dashboard {
@@ -10,9 +11,69 @@
 	--om-gold: #d6a657;
 }
 
+/* Background effect layer: sticky to the viewport, strictly behind hero and cards. */
+.om-bg-stage {
+	position: sticky;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 0;
+	overflow: visible;
+	z-index: 0;
+	pointer-events: none;
+}
+
+.om-bg-layer {
+	position: relative;
+	width: 100%;
+	height: 100vh;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.om-bg-canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.theme-light .om-dashboard.om-effect-snow {
+	background-color: #d6e4f0;
+}
+
+.theme-light .om-dashboard.om-effect-snow .om-bg-layer {
+	background: linear-gradient(180deg, #b4cbe0 0%, #cadceb 42%, #dce7f1 78%, #e8eff6 100%);
+}
+
+.theme-dark .om-dashboard.om-effect-snow {
+	background-color: #142234;
+}
+
+.theme-dark .om-dashboard.om-effect-snow .om-bg-layer {
+	background: linear-gradient(180deg, #0d1724 0%, #142234 45%, #1a2d42 80%, #22384f 100%);
+}
+
+.theme-light .om-dashboard.om-effect-sakura {
+	background-color: #ecdde6;
+}
+
+.theme-light .om-dashboard.om-effect-sakura .om-bg-layer {
+	background: linear-gradient(180deg, #d7e4f2 0%, #e6dfec 45%, #f1e1e8 80%, #f5e6ec 100%);
+}
+
+.theme-dark .om-dashboard.om-effect-sakura {
+	background-color: #1c1728;
+}
+
+.theme-dark .om-dashboard.om-effect-sakura .om-bg-layer {
+	background: linear-gradient(180deg, #12101b 0%, #1c1728 45%, #261d30 80%, #2f2237 100%);
+}
+
 /* Full-width masthead: image + dark veil, search floating on the veil. */
 .om-hero {
 	position: relative;
+	z-index: 1;
 	width: 100%;
 	height: 33vh;
 	min-height: 220px;
@@ -112,6 +173,8 @@
 
 /* Card grid: flat, ruled cards rather than identical shadowed tiles. */
 .om-cards {
+	position: relative;
+	z-index: 1;
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 18px;
@@ -129,6 +192,15 @@
 	border: 1px solid var(--background-modifier-border);
 	border-top: 2px solid var(--om-accent);
 	border-radius: 5px;
+}
+
+.om-card-topper {
+	position: absolute;
+	top: -12px;
+	left: -1px;
+	height: 18px;
+	pointer-events: none;
+	z-index: 2;
 }
 
 .om-card-title {

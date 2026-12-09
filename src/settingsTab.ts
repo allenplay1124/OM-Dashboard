@@ -8,7 +8,7 @@ import {
 	TFolder,
 } from 'obsidian';
 import { LANGUAGE_OPTIONS, resolveLanguage, t } from './i18n';
-import { normalizeRssFeeds, OMDashboardSettings } from './settings';
+import { normalizeBackgroundEffect, normalizeRssFeeds, OMDashboardSettings } from './settings';
 
 interface DashboardPlugin extends Plugin {
 	settings: OMDashboardSettings;
@@ -99,6 +99,11 @@ export class OMDashboardSettingTab extends PluginSettingTab {
 						render: (setting: Setting) => this.mountUploader(setting.settingEl, lang),
 					},
 					{
+						name: t(lang, 'backgroundEffect'),
+						desc: t(lang, 'backgroundEffectDesc'),
+						render: (setting: Setting) => this.mountBackgroundEffectDropdown(setting, lang),
+					},
+					{
 						name: t(lang, 'openOnStartup'),
 						desc: t(lang, 'openOnStartupDesc'),
 						render: (setting: Setting) => {
@@ -187,6 +192,11 @@ export class OMDashboardSettingTab extends PluginSettingTab {
 
 		this.mountUploader(this.containerEl, lang);
 
+		const effectSetting = new Setting(this.containerEl)
+			.setName(t(lang, 'backgroundEffect'))
+			.setDesc(t(lang, 'backgroundEffectDesc'));
+		this.mountBackgroundEffectDropdown(effectSetting, lang);
+
 		new Setting(this.containerEl)
 			.setName(t(lang, 'openOnStartup'))
 			.setDesc(t(lang, 'openOnStartupDesc'))
@@ -213,6 +223,26 @@ export class OMDashboardSettingTab extends PluginSettingTab {
 			const setting = new Setting(this.containerEl).setName(item.name);
 			item.render(setting);
 		}
+	}
+
+	private mountBackgroundEffectDropdown(
+		setting: Setting,
+		lang: ReturnType<typeof resolveLanguage>,
+	): void {
+		setting.addDropdown((dropdown) =>
+			dropdown
+				.addOptions({
+					none: t(lang, 'backgroundEffectNone'),
+					snow: t(lang, 'backgroundEffectSnow'),
+					sakura: t(lang, 'backgroundEffectSakura'),
+				})
+				.setValue(normalizeBackgroundEffect(this.plugin.settings.backgroundEffect))
+				.onChange(async (value) => {
+					this.plugin.settings.backgroundEffect = normalizeBackgroundEffect(value);
+					await this.plugin.saveSettings();
+					this.plugin.rebuildViews();
+				}),
+		);
 	}
 
 	private getRssSettingItems(lang: ReturnType<typeof resolveLanguage>) {

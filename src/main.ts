@@ -1,6 +1,6 @@
 import { Plugin } from 'obsidian';
 import { resolveLanguage, t } from './i18n';
-import { DEFAULT_SETTINGS, normalizeRssFeeds, OMDashboardSettings } from './settings';
+import { DEFAULT_SETTINGS, normalizeBackgroundEffect, normalizeRssFeeds, OMDashboardSettings } from './settings';
 import { OMDashboardSettingTab } from './settingsTab';
 import { OMDashboardView, VIEW_TYPE_OM_DASHBOARD } from './view';
 
@@ -43,6 +43,7 @@ export default class OMDashboardPlugin extends Plugin {
 	async loadSettings() {
 		const loaded = (await this.loadData()) as Partial<OMDashboardSettings> | null;
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
+		this.settings.backgroundEffect = normalizeBackgroundEffect(loaded?.backgroundEffect);
 		this.settings.rssFeeds = normalizeRssFeeds(loaded?.rssFeeds);
 	}
 
