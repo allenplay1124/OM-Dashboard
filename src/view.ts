@@ -1,7 +1,7 @@
 import { App, ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
 import { mountBackgroundEffect } from './backgroundEffect';
 import { countDashboard, DashboardCounts } from './counters';
-import { DotpmOption, readDotpmMeta } from './dotpm';
+import { DotpmOption, openDotpmTask, readDotpmMeta } from './dotpm';
 import { Lang, resolveLanguage, t, weekdays } from './i18n';
 import { normalizeBackgroundEffect, normalizeRssFeeds, OMDashboardSettings } from './settings';
 import { collectHeatmap, renderHeatmap } from './heatmap';
@@ -378,7 +378,7 @@ export class OMDashboardView extends ItemView {
 				cls: 'om-task-meta',
 				text: [task.start || '—', task.due || '—', task.progress || '—'].join('/'),
 			});
-			row.addEventListener('click', () => void this.app.workspace.getLeaf(false).openFile(task.file));
+			row.addEventListener('click', () => void openDotpmTask(this.app, task.file, false));
 		}
 	}
 
