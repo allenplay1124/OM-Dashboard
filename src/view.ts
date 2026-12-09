@@ -2,11 +2,12 @@ import { App, ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
 import { countDashboard, DashboardCounts } from './counters';
 import { DotpmOption, readDotpmMeta } from './dotpm';
 import { Lang, resolveLanguage, t, weekdays } from './i18n';
-import { OMDashboardSettings } from './settings';
+import { normalizeRssFeeds, OMDashboardSettings } from './settings';
 import { collectHeatmap, renderHeatmap } from './heatmap';
 import { collectGraph, mountGraph } from './graph';
 import { openQuickJumpModal } from './quickJump';
 import { collectRecentNotes, collectRecentTasks, RecentNote, RecentTask, recentSignature } from './recent';
+import { renderRssCard } from './rss';
 import { collectTagCloud, renderTagCloud } from './tags';
 
 export const VIEW_TYPE_OM_DASHBOARD = 'om-dashboard';
@@ -148,6 +149,10 @@ export class OMDashboardView extends ItemView {
 			t,
 			(tag) => this.openSearch(`tag:${tag.replace(/^#/, '')}`),
 		);
+
+		for (const [index, feed] of normalizeRssFeeds(this.settings.rssFeeds).entries()) {
+			renderRssCard(cards.createDiv({ cls: 'om-card om-rss-card' }), feed, index, lang);
+		}
 	}
 
 	private renderHero(root: HTMLElement, lang: Lang): void {

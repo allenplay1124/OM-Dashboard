@@ -8,7 +8,7 @@ import {
 	TFolder,
 } from 'obsidian';
 import { LANGUAGE_OPTIONS, resolveLanguage, t } from './i18n';
-import { OMDashboardSettings } from './settings';
+import { normalizeRssFeeds, OMDashboardSettings } from './settings';
 
 interface DashboardPlugin extends Plugin {
 	settings: OMDashboardSettings;
@@ -116,6 +116,11 @@ export class OMDashboardSettingTab extends PluginSettingTab {
 					},
 				],
 			},
+			{
+				type: 'group' as const,
+				heading: t(lang, 'rssSettingsHeading'),
+				items: this.getRssSettingItems(lang),
+			},
 		];
 	}
 
@@ -202,6 +207,54 @@ export class OMDashboardSettingTab extends PluginSettingTab {
 						window.open('https://community.obsidian.md/plugins/project-manager', '_blank');
 					}),
 			);
+
+		new Setting(this.containerEl).setName(t(lang, 'rssSettingsHeading')).setHeading();
+		for (const item of this.getRssSettingItems(lang)) {
+			const setting = new Setting(this.containerEl).setName(item.name);
+			item.render(setting);
+		}
+	}
+
+	private getRssSettingItems(lang: ReturnType<typeof resolveLanguage>) {
+		const feeds = normalizeRssFeeds(this.plugin.settings.rssFeeds);
+		this.plugin.settings.rssFeeds = feeds;
+		const saveAndRebuild = async () => {
+			await this.plugin.saveSettings();
+			this.plugin.rebuildViews();
+		};
+		return feeds.flatMap((feed, index) => {
+			const num = String(index + 1);
+			return [
+				{
+					name: t(lang, 'rssCardTitle').replace('{n}', num),
+					render: (setting: Setting) => {
+						setting.addText((text) =>
+							text
+								.setPlaceholder(t(lang, 'rssCardTitlePlaceholder'))
+								.setValue(feed.title)
+								.onChange(async (value) => {
+									feed.title = value.trim();
+									await saveAndRebuild();
+								}),
+						);
+					},
+				},
+				{
+					name: t(lang, 'rssCardUrl').replace('{n}', num),
+					render: (setting: Setting) => {
+						setting.addText((text) =>
+							text
+								.setPlaceholder(t(lang, 'rssCardUrlPlaceholder'))
+								.setValue(feed.url)
+								.onChange(async (value) => {
+									feed.url = value.trim();
+									await saveAndRebuild();
+								}),
+						);
+					},
+				},
+			];
+		});
 	}
 
 	private mountUploader(host: HTMLElement, lang: ReturnType<typeof resolveLanguage>): void {
