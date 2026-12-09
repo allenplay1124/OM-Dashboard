@@ -4,6 +4,9 @@ import { getThemePalette } from './effects/drift';
 import { createSakuraRenderer } from './effects/sakura';
 import { createSnowRenderer } from './effects/snow';
 
+const TARGET_FRAME_MS = 1000 / 24;
+const MAX_BG_DPR = 1;
+
 /**
  * Mounts an atmospheric snow or sakura background effect behind the dashboard cards
  * along with matching accumulation toppers on each card.
@@ -25,24 +28,27 @@ export function mountBackgroundEffect(root: HTMLElement, effect: BackgroundEffec
 		return () => {};
 	}
 
-	const dpr = window.devicePixelRatio || 1;
+	const dpr = Math.min(window.devicePixelRatio || 1, MAX_BG_DPR);
 	let palette = getThemePalette();
 	const renderer = effect === 'snow' ? createSnowRenderer(palette) : createSakuraRenderer(palette);
 	const cardToppers = mountCardToppers(root, effect, palette);
 
 	let width = 0;
 	let height = 0;
+	let isVisible = true;
 
 	const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 	let reducedMotion = motionQuery.matches;
 
 	const resize = (): void => {
-		const nextWidth = Math.max(1, root.clientWidth);
-		const nextHeight = Math.max(1, root.clientHeight);
+		// Only the sticky, viewport-sized layer is ever visible, so never size the
+		// canvas to the full scrollable content of the dashboard.
+		const nextWidth = root.clientWidth;
+		const nextHeight = Math.min(root.clientHeight, window.innerHeight);
+		if (nextWidth <= 0 || nextHeight <= 0) return;
 		if (nextWidth === width && nextHeight === height) return;
 		width = nextWidth;
 		height = nextHeight;
-		layer.setCssProps({ height: `${height}px` });
 		canvas.width = Math.floor(width * dpr);
 		canvas.height = Math.floor(height * dpr);
 		canvas.setCssProps({ width: `${width}px`, height: `${height}px` });
@@ -58,51 +64,61 @@ export function mountBackgroundEffect(root: HTMLElement, effect: BackgroundEffec
 
 	let rafId = 0;
 	let running = true;
-	let lastTime = performance.now();
+	let lastRenderTime = performance.now();
 	let elapsed = 0;
+
+	const stopLoop = (): void => {
+		if (rafId) {
+			window.cancelAnimationFrame(rafId);
+			rafId = 0;
+		}
+	};
 
 	const tick = (now: number): void => {
 		if (!running || !canvas.isConnected) return;
-		if (document.hidden || reducedMotion) {
+		if (document.hidden || !isVisible || reducedMotion) {
 			rafId = 0;
 			return;
 		}
-		const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
-		lastTime = now;
-		elapsed += dt;
-		renderFrame(dt, elapsed);
+		const deltaMs = now - lastRenderTime;
+		if (deltaMs >= TARGET_FRAME_MS) {
+			const dt = Math.min(0.06, Math.max(0, deltaMs / 1000));
+			lastRenderTime = now;
+			elapsed += dt;
+			renderFrame(dt, elapsed);
+		}
 		rafId = window.requestAnimationFrame(tick);
 	};
 
 	const startLoop = (): void => {
-		if (!running || rafId || document.hidden) return;
+		if (!running || rafId || document.hidden || !isVisible) return;
 		if (reducedMotion) {
 			renderFrame(0, 0);
 			return;
 		}
-		lastTime = performance.now();
+		lastRenderTime = performance.now();
 		rafId = window.requestAnimationFrame(tick);
 	};
 
 	const onVisibilityChange = (): void => {
-		if (document.hidden) {
-			if (rafId) {
-				window.cancelAnimationFrame(rafId);
-				rafId = 0;
-			}
-			return;
-		}
-		startLoop();
+		if (document.hidden) stopLoop();
+		else startLoop();
 	};
 
 	const onMotionChange = (event: MediaQueryListEvent): void => {
 		reducedMotion = event.matches;
-		if (reducedMotion && rafId) {
-			window.cancelAnimationFrame(rafId);
-			rafId = 0;
-		}
+		if (reducedMotion) stopLoop();
 		startLoop();
 	};
+
+	const intersectionObserver = new IntersectionObserver((entries) => {
+		const entry = entries[0];
+		if (!entry) return;
+		isVisible = entry.isIntersecting;
+		if (isVisible) startLoop();
+		else stopLoop();
+	});
+	intersectionObserver.observe(layer);
 
 	const themeObserver = new MutationObserver(() => {
 		const next = getThemePalette();
@@ -128,7 +144,8 @@ export function mountBackgroundEffect(root: HTMLElement, effect: BackgroundEffec
 
 	return () => {
 		running = false;
-		if (rafId) window.cancelAnimationFrame(rafId);
+		stopLoop();
+		intersectionObserver.disconnect();
 		resizeObserver.disconnect();
 		themeObserver.disconnect();
 		document.removeEventListener('visibilitychange', onVisibilityChange);

@@ -76,18 +76,25 @@ export function sampleDrift(heights: number[], u: number): number {
 	return h0 + (h1 - h0) * frac;
 }
 
-export function depositDrift(heights: number[], u: number, amount: number): void {
+export function depositDrift(heights: number[], u: number, amount: number): boolean {
 	const center = Math.round(clamp(u, 0, 1) * (heights.length - 1));
 	const weights: Array<[number, number]> = [
 		[-1, 0.25],
 		[0, 0.5],
 		[1, 0.25],
 	];
+	let changed = false;
 	for (const [offset, weight] of weights) {
 		const idx = center + offset;
 		if (idx < 0 || idx >= heights.length) continue;
-		heights[idx] = Math.min(DRIFT_MAX, (heights[idx] ?? DRIFT_BASE_MIN) + amount * weight);
+		const prev = heights[idx] ?? DRIFT_BASE_MIN;
+		const next = Math.min(DRIFT_MAX, prev + amount * weight);
+		if (next > prev) {
+			heights[idx] = next;
+			changed = true;
+		}
 	}
+	return changed;
 }
 
 export function traceDriftPath(

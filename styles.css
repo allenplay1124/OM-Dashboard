@@ -189,8 +189,8 @@
 	min-height: 210px;
 	padding: 20px;
 	background: color-mix(in srgb, var(--background-secondary) 42%, transparent);
-	-webkit-backdrop-filter: blur(4px) saturate(120%);
-	backdrop-filter: blur(4px) saturate(120%);
+	-webkit-backdrop-filter: blur(4px);
+	backdrop-filter: blur(4px);
 	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 65%, rgba(255, 255, 255, 0.55));
 	border-top: 2px solid var(--om-accent);
 	border-radius: 5px;
@@ -201,13 +201,27 @@
 
 .theme-dark .om-card {
 	background: color-mix(in srgb, var(--background-secondary) 38%, transparent);
-	-webkit-backdrop-filter: blur(4px) saturate(125%);
-	backdrop-filter: blur(4px) saturate(125%);
+	-webkit-backdrop-filter: blur(4px);
+	backdrop-filter: blur(4px);
 	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, rgba(255, 255, 255, 0.16));
 	border-top: 2px solid var(--om-accent);
 	box-shadow:
 		0 6px 20px rgba(0, 0, 0, 0.24),
 		inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* With the ambient effect running, the backdrop is animated every frame: blurring it
+   is the single biggest GPU cost. Keep the translucent tint, drop the blur. */
+.om-dashboard.om-effect-snow .om-card,
+.om-dashboard.om-effect-sakura .om-card {
+	background: color-mix(in srgb, var(--background-secondary) 78%, transparent);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+.theme-dark .om-dashboard.om-effect-snow .om-card,
+.theme-dark .om-dashboard.om-effect-sakura .om-card {
+	background: color-mix(in srgb, var(--background-secondary) 72%, transparent);
 }
 
 .om-card-topper {

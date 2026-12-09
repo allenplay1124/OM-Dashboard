@@ -175,7 +175,7 @@ export function mountCardToppers(
 	effect: Exclude<BackgroundEffect, 'none'>,
 	initialPalette: ThemePalette,
 ): CardTopperController {
-	const dpr = window.devicePixelRatio || 1;
+	const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 	let palette = initialPalette;
 	const entries: TopperEntry[] = [];
 
