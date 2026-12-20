@@ -191,40 +191,60 @@ export function mountGraph(
 		return best;
 	};
 
+	let hovered = -1;
+	let cursor = 'grab';
+	const tooltipSizes = new Map<string, { width: number; height: number }>();
+
+	const setCursor = (next: string): void => {
+		if (next === cursor) return;
+		cursor = next;
+		canvas.setCssProps({ cursor: next });
+	};
+
+	const hideTooltip = (): void => {
+		if (hovered === -1) return;
+		hovered = -1;
+		tooltip.setCssProps({ display: 'none' });
+	};
+
 	const handleHover = (e: MouseEvent): void => {
 		const rect = canvas.getBoundingClientRect();
-		const sx = e.clientX - rect.left;
-		const sy = e.clientY - rect.top;
-		const idx = findNodeAt(sx, sy);
-		if (idx >= 0) {
-			tooltip.textContent = nodes[idx]!.name;
-			tooltip.setCssProps({ display: 'block' });
-			const nd = nodes[idx]!;
-			const nsx = width / 2 + tx + nd.x * scale;
-			const nsy = height / 2 + ty + nd.y * scale;
-			const r = 3 + Math.min(nd.degree, 6);
-			const tw = tooltip.offsetWidth || 120;
-			const th = tooltip.offsetHeight || 18;
-			let left = nsx + r + 8;
-			if (left + tw > width - 4) left = nsx - r - 8 - tw;
-			left = Math.max(4, Math.min(left, width - tw - 4));
-			let top = nsy - th / 2;
-			top = Math.max(4, Math.min(top, height - th - 4));
-			tooltip.setCssProps({ left: `${left}px`, top: `${top}px` });
-			canvas.setCssProps({ cursor: 'pointer' });
-		} else {
-			tooltip.setCssProps({ display: 'none' });
-			canvas.setCssProps({ cursor: dragging ? 'grabbing' : 'grab' });
+		const idx = findNodeAt(e.clientX - rect.left, e.clientY - rect.top);
+		if (idx < 0) {
+			hideTooltip();
+			setCursor(dragging ? 'grabbing' : 'grab');
+			return;
 		}
+		setCursor('pointer');
+		if (idx === hovered) return;
+		hovered = idx;
+		const node = nodes[idx]!;
+		tooltip.textContent = node.name;
+		tooltip.setCssProps({ display: 'block' });
+		// Measure once per name: reading size right after a write forces layout.
+		let size = tooltipSizes.get(node.name);
+		if (!size) {
+			size = { width: tooltip.offsetWidth || 120, height: tooltip.offsetHeight || 18 };
+			tooltipSizes.set(node.name, size);
+		}
+		const nsx = width / 2 + tx + node.x * scale;
+		const nsy = height / 2 + ty + node.y * scale;
+		const r = 3 + Math.min(node.degree, 6);
+		let left = nsx + r + 8;
+		if (left + size.width > width - 4) left = nsx - r - 8 - size.width;
+		left = Math.max(4, Math.min(left, width - size.width - 4));
+		let top = nsy - size.height / 2;
+		top = Math.max(4, Math.min(top, height - size.height - 4));
+		tooltip.setCssProps({ left: left + 'px', top: top + 'px' });
 	};
 
 	const onMouseDown = (e: MouseEvent): void => {
 		dragging = true;
-		tooltip.setCssProps({ display: 'none' });
+		hideTooltip();
 		dragMoved = false;
 		lastX = e.clientX;
 		lastY = e.clientY;
-		canvas.setCssProps({ cursor: 'grabbing' });
+		setCursor('grabbing');
 	};
 
 	const onMouseMove = (e: MouseEvent): void => {
@@ -239,22 +259,29 @@ export function mountGraph(
 			draw();
 			return;
 		}
+		// The listener is on window; skip the work unless the pointer is over the graph.
+		const target = e.target;
+		if (!(target instanceof Node) || !wrap.contains(target)) {
+			hideTooltip();
+			return;
+		}
 		handleHover(e);
 	};
 
 	const onMouseUp = (e: MouseEvent): void => {
 		if (!dragging) return;
 		dragging = false;
-		canvas.setCssProps({ cursor: 'grab' });
+		setCursor('grab');
 		if (dragMoved) return;
 		// click
-		const idx = findNodeAt(e.clientX - canvas.getBoundingClientRect().left, e.clientY - canvas.getBoundingClientRect().top);
+		const rect = canvas.getBoundingClientRect();
+		const idx = findNodeAt(e.clientX - rect.left, e.clientY - rect.top);
 		if (idx >= 0) void app.workspace.getLeaf(false).openFile(nodes[idx]!.file);
 	};
 
 	const onWheel = (e: WheelEvent): void => {
 		e.preventDefault();
-		tooltip.setCssProps({ display: 'none' });
+		hideTooltip();
 		const rect = canvas.getBoundingClientRect();
 		const sx = e.clientX - rect.left;
 		const sy = e.clientY - rect.top;
@@ -270,8 +297,8 @@ export function mountGraph(
 	};
 
 	const onMouseLeave = (): void => {
-		tooltip.setCssProps({ display: 'none' });
-		if (!dragging) canvas.setCssProps({ cursor: 'grab' });
+		hideTooltip();
+		if (!dragging) setCursor('grab');
 	};
 
 	canvas.setCssProps({ cursor: 'grab' });
