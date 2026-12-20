@@ -31,6 +31,23 @@ function renderMonthlyBars(
 
 	const max = Math.max(...data.months, 1);
 	const chart = container.createDiv({ cls: 'om-bars' });
+	const tooltip = chart.createDiv({ cls: 'om-bar-tooltip' });
+	tooltip.setCssProps({ display: 'none' });
+	let active: HTMLElement | null = null;
+
+	const hideTooltip = (): void => {
+		tooltip.setCssProps({ display: 'none' });
+		active = null;
+		activeDocument.removeEventListener('pointerdown', onOutside);
+		activeDocument.removeEventListener('keydown', onKey);
+	};
+	const onOutside = (evt: PointerEvent): void => {
+		const target = evt.target;
+		if (!chart.isConnected || !(target instanceof Node) || !chart.contains(target)) hideTooltip();
+	};
+	const onKey = (evt: KeyboardEvent): void => {
+		if (evt.key === 'Escape') hideTooltip();
+	};
 
 	const axis = chart.createDiv({ cls: 'om-bars-axis' });
 	const ticks = max >= 2 ? [max, Math.round(max / 2), 0] : [max, 0];
@@ -42,12 +59,35 @@ function renderMonthlyBars(
 	for (let month = 0; month < 12; month++) {
 		const value = data.months[month] ?? 0;
 		const column = plot.createDiv({ cls: 'om-bar-col' });
-		column.setAttr('title', `${monthLabel(lang, month)} · ${value}`);
 		const track = column.createDiv({ cls: 'om-bar-track' });
 		const bar = track.createDiv({ cls: 'om-bar' });
 		bar.style.height = `${(value / max) * 100}%`;
 		if (value === 0) bar.addClass('is-empty');
 		column.createSpan({ cls: 'om-bar-month', text: monthLabel(lang, month) });
+		column.addEventListener('click', () => {
+			if (active === column) {
+				hideTooltip();
+				return;
+			}
+			hideTooltip();
+			active = column;
+			const monthText = lang === 'en' ? monthLabel(lang, month) : String(month + 1).padStart(2, '0');
+			tooltip.setText(
+				t(lang, 'monthlyTooltip')
+					.replace('{year}', String(data.year))
+					.replace('{month}', monthText)
+					.replace('{n}', String(value)),
+			);
+			tooltip.setCssProps({ display: 'block' });
+			const chartRect = chart.getBoundingClientRect();
+			const barRect = bar.getBoundingClientRect();
+			tooltip.setCssProps({
+				left: `${barRect.left - chartRect.left + barRect.width / 2}px`,
+				top: `${Math.max(0, barRect.top - chartRect.top - tooltip.offsetHeight - 4)}px`,
+			});
+			activeDocument.addEventListener('pointerdown', onOutside);
+			activeDocument.addEventListener('keydown', onKey);
+		});
 	}
 
 	container.createDiv({

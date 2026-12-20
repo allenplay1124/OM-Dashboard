@@ -30,6 +30,8 @@ export default class OMDashboardPlugin extends Plugin {
 		this.registerEvent(this.app.vault.on('delete', (file) => { if (isMarkdown(file)) this.refreshViews(); }));
 		this.registerEvent(this.app.vault.on('rename', (file) => { if (isMarkdown(file)) this.refreshViews(); }));
 		this.registerEvent(this.app.metadataCache.on('changed', (file) => { if (file.extension === 'md') this.refreshViews(); }));
+		// At startup links resolve after the first render, so the graph would stay empty without this.
+		this.registerEvent(this.app.metadataCache.on('resolved', () => this.refreshViews()));
 
 		this.app.workspace.onLayoutReady(() => {
 			if (this.settings.openOnStartup && !this.app.workspace.getLeavesOfType(VIEW_TYPE_OM_DASHBOARD).length) {
