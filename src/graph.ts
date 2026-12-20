@@ -1,6 +1,5 @@
 import { App, TFile } from 'obsidian';
 import { Lang } from './i18n';
-import { OMDashboardSettings } from './settings';
 
 export interface GraphNode {
 	id: string;
@@ -23,82 +22,14 @@ export interface GraphData {
 	links: GraphLink[];
 }
 
-export function collectGraph(app: App, settings: OMDashboardSettings, limit = 120): GraphData {
-	const root = settings.notesRoot.trim().replace(/^\/+|\/+$/g, '');
-	const prefix = root ? `${root}/` : '';
+// Last simulated layout, reused when the graph topology is unchanged so a
+// dashboard refresh does not restart the physics animation.
+let cachedLayout: { key: string; positions: Array<[number, number]> } | null = null;
 
-	const selected = app.vault.getMarkdownFiles().filter((file) => {
-		const fm = app.metadataCache.getFileCache(file)?.frontmatter;
-		if (fm?.['pm-project'] === true || fm?.['pm-task'] === true) return false;
-		if (prefix && !file.path.startsWith(prefix)) return false;
-		return true;
-	});
-
-	const index = new Map(selected.map((f, i) => [f.path, i]));
-	const degree = new Array(selected.length).fill(0);
-	const rawLinks: Array<[number, number]> = [];
-
-	for (const file of selected) {
-		const out = app.metadataCache.resolvedLinks[file.path] ?? {};
-		for (const target of Object.keys(out)) {
-			const j = index.get(target);
-			if (j === undefined) continue;
-			const i = index.get(file.path)!;
-			if (i === j) continue;
-			rawLinks.push([i, j]);
-			degree[i]++;
-			degree[j]++;
-		}
-	}
-
-	// Dedupe undirected links
-	const seen = new Set<string>();
-	const unique: Array<[number, number]> = [];
-	for (const [a, b] of rawLinks) {
-		const key = a < b ? `${a}-${b}` : `${b}-${a}`;
-		if (seen.has(key)) continue;
-		seen.add(key);
-		unique.push([a, b]);
-	}
-
-	// Rank nodes by degree, keep top `limit`
-	const order = selected
-		.map((_, i) => i)
-		.sort((a, b) => degree[b] - degree[a])
-		.slice(0, limit);
-	const keep = new Set(order);
-	const remap = new Map<number, number>();
-	order.forEach((old, ni) => remap.set(old, ni));
-
-	const nodes: GraphNode[] = order
-		.map((old) => ({ old, file: selected[old] }))
-		.filter((entry): entry is { old: number; file: TFile } => entry.file instanceof TFile)
-		.map(({ old, file }) => ({
-			id: file.path,
-			name: file.basename,
-			file,
-			degree: Number(degree[old] ?? 0),
-			x: 0,
-			y: 0,
-			vx: 0,
-			vy: 0,
-		}));
-
-	const links: GraphLink[] = [];
-	for (const [a, b] of unique) {
-		if (!keep.has(a) || !keep.has(b)) continue;
-		links.push({ a: remap.get(a)!, b: remap.get(b)! });
-	}
-
-	// Initial positions on a circle
-	const n = nodes.length;
-	nodes.forEach((nd, i) => {
-		const ang = (i / Math.max(n, 1)) * Math.PI * 2;
-		nd.x = Math.cos(ang) * 100;
-		nd.y = Math.sin(ang) * 100;
-	});
-
-	return { nodes, links };
+function layoutKey(data: GraphData): string {
+	const nodes = data.nodes.map((node) => node.id).join('|');
+	const links = data.links.map((link) => link.a + '-' + link.b).join(',');
+	return nodes + '#' + links;
 }
 
 export function mountGraph(
@@ -139,6 +70,17 @@ export function mountGraph(
 	resize();
 
 	const { nodes, links } = data;
+	const key = layoutKey(data);
+	const cached = cachedLayout?.key === key ? cachedLayout.positions : null;
+	if (cached) {
+		nodes.forEach((node, i) => {
+			const pos = cached[i];
+			if (pos) {
+				node.x = pos[0];
+				node.y = pos[1];
+			}
+		});
+	}
 
 	// View transform
 	let scale = 1;
@@ -220,8 +162,12 @@ export function mountGraph(
 		}
 		tick++;
 		draw();
-		if (tick < 220) rafId = window.requestAnimationFrame(step);
-		else running = false;
+		if (tick < 220) {
+			rafId = window.requestAnimationFrame(step);
+		} else {
+			running = false;
+			cachedLayout = { key, positions: nodes.map((node) => [node.x, node.y]) };
+		}
 	};
 
 	// Interaction state
@@ -341,7 +287,8 @@ export function mountGraph(
 	});
 	ro.observe(wrap);
 
-	rafId = window.requestAnimationFrame(step);
+	if (cached) draw();
+	else rafId = window.requestAnimationFrame(step);
 
 	return () => {
 		running = false;

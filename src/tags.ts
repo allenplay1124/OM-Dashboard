@@ -1,4 +1,3 @@
-import { App, getAllTags } from 'obsidian';
 import { Lang } from './i18n';
 
 export interface TagCount {
@@ -8,26 +7,6 @@ export interface TagCount {
 
 const MIN_SIZE = 12;
 const MAX_SIZE = 26;
-
-export function collectTagCloud(app: App, limit = 40): TagCount[] {
-	const counts = new Map<string, number>();
-
-	for (const file of app.vault.getMarkdownFiles()) {
-		const cache = app.metadataCache.getFileCache(file);
-		if (!cache) continue;
-		const tags = getAllTags(cache);
-		if (!tags) continue;
-		for (const tag of new Set(tags)) {
-			if (!tag) continue;
-			counts.set(tag, (counts.get(tag) ?? 0) + 1);
-		}
-	}
-
-	return [...counts.entries()]
-		.map(([tag, count]) => ({ tag, count }))
-		.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
-		.slice(0, limit);
-}
 
 export function renderTagCloud(
 	container: HTMLElement,
@@ -63,6 +42,7 @@ export function renderTagCloud(
 				title: `${item.tag} · ${item.count}`,
 			},
 		});
+		button.createSpan({ cls: 'om-tag-count', text: `(${item.count})` });
 		button.style.fontSize = `${size.toFixed(1)}px`;
 		button.style.setProperty('--om-tag-hue', String(hue));
 		button.addEventListener('click', () => onOpen(item.tag));

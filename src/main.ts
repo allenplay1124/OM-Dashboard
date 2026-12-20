@@ -1,4 +1,4 @@
-import { Plugin } from 'obsidian';
+import { Plugin, TAbstractFile, TFile } from 'obsidian';
 import { resolveLanguage, t } from './i18n';
 import { DEFAULT_SETTINGS, normalizeBackgroundEffect, normalizeRssFeeds, OMDashboardSettings } from './settings';
 import { OMDashboardSettingTab } from './settingsTab';
@@ -24,10 +24,12 @@ export default class OMDashboardPlugin extends Plugin {
 		});
 		this.addSettingTab(new OMDashboardSettingTab(this.app, this));
 
-		this.registerEvent(this.app.vault.on('create', () => this.refreshViews()));
-		this.registerEvent(this.app.vault.on('delete', () => this.refreshViews()));
-		this.registerEvent(this.app.vault.on('rename', () => this.refreshViews()));
-		this.registerEvent(this.app.metadataCache.on('changed', () => this.refreshViews()));
+		// Only markdown changes can alter dashboard data; attachments and canvases cannot.
+		const isMarkdown = (file: TAbstractFile): boolean => file instanceof TFile && file.extension === 'md';
+		this.registerEvent(this.app.vault.on('create', (file) => { if (isMarkdown(file)) this.refreshViews(); }));
+		this.registerEvent(this.app.vault.on('delete', (file) => { if (isMarkdown(file)) this.refreshViews(); }));
+		this.registerEvent(this.app.vault.on('rename', (file) => { if (isMarkdown(file)) this.refreshViews(); }));
+		this.registerEvent(this.app.metadataCache.on('changed', (file) => { if (file.extension === 'md') this.refreshViews(); }));
 
 		this.app.workspace.onLayoutReady(() => {
 			if (this.settings.openOnStartup && !this.app.workspace.getLeavesOfType(VIEW_TYPE_OM_DASHBOARD).length) {
@@ -60,6 +62,7 @@ export default class OMDashboardPlugin extends Plugin {
 	}
 
 	private scheduleViewUpdate(rebuild: boolean): void {
+		if (!this.app.workspace.getLeavesOfType(VIEW_TYPE_OM_DASHBOARD).length) return;
 		if (this.refreshTimer) window.clearTimeout(this.refreshTimer);
 		this.refreshTimer = window.setTimeout(() => {
 			for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_OM_DASHBOARD)) {

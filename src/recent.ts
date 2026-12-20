@@ -1,5 +1,4 @@
 import { App, TFile } from 'obsidian';
-import { readDotpmMeta } from './dotpm';
 import { OMDashboardSettings } from './settings';
 
 export interface RecentNote {
@@ -16,8 +15,6 @@ export interface RecentTask {
 	due: string;
 	progress: string;
 }
-
-const FALLBACK_COMPLETE_STATUSES = new Set(['done', 'cancelled']);
 
 export function asText(value: unknown): string {
 	if (typeof value === 'string') return value.trim();
@@ -40,14 +37,6 @@ export function formatDate(value: unknown): string {
 	const text = asText(value);
 	if (!text) return '';
 	return text.slice(0, 10);
-}
-
-function formatProgress(value: unknown): string {
-	const text = asText(value);
-	if (!text) return '';
-	const num = Number(text);
-	if (Number.isNaN(num)) return '';
-	return `${Math.round(num)}%`;
 }
 
 export function collectAllNotes(app: App, settings: OMDashboardSettings): RecentNote[] {
@@ -73,53 +62,6 @@ export function collectAllNotes(app: App, settings: OMDashboardSettings): Recent
 			title: file.basename,
 		};
 	});
-}
-
-export function collectRecentNotes(
-	app: App,
-	settings: OMDashboardSettings,
-	limit = 10,
-): RecentNote[] {
-	return collectAllNotes(app, settings).slice(0, limit);
-}
-
-export function collectRecentTasks(app: App, limit = 10): RecentTask[] {
-	const meta = readDotpmMeta(app);
-	const completeStatuses = new Set(FALLBACK_COMPLETE_STATUSES);
-	for (const status of meta?.statuses ?? []) {
-		if (status.complete) completeStatuses.add(status.id);
-	}
-
-	const tasks: RecentTask[] = [];
-	for (const file of app.vault.getMarkdownFiles()) {
-		const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
-		if (frontmatter?.['pm-task'] !== true) continue;
-		const status = asText(frontmatter?.['status']);
-		if (completeStatuses.has(status)) continue;
-
-		const projectFolder = file.parent?.parent;
-		const project =
-			linkText(frontmatter?.['projectId']) ||
-			(projectFolder && projectFolder.path !== '/' ? projectFolder.name : '');
-
-		tasks.push({
-			file,
-			project,
-			title: asText(frontmatter?.['title']) || file.basename,
-			start: formatDate(frontmatter?.['start']),
-			due: formatDate(frontmatter?.['due']),
-			progress: formatProgress(frontmatter?.['progress']),
-		});
-	}
-
-	tasks.sort((a, b) => {
-		if (a.due && b.due) return a.due.localeCompare(b.due);
-		if (a.due) return -1;
-		if (b.due) return 1;
-		return b.file.stat.mtime - a.file.stat.mtime;
-	});
-
-	return tasks.slice(0, limit);
 }
 
 /* Cheap change detector so the view can skip needless rerenders. */

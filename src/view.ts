@@ -1,15 +1,16 @@
 import { App, ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
 import { mountBackgroundEffect } from './backgroundEffect';
-import { countDashboard, DashboardCounts } from './counters';
+import { DashboardCounts } from './counters';
+import { collectDashboard, dashboardSignature, DashboardData } from './collect';
 import { DotpmOption, openDotpmTask, readDotpmMeta } from './dotpm';
 import { Lang, resolveLanguage, t, weekdays } from './i18n';
 import { normalizeBackgroundEffect, normalizeRssFeeds, OMDashboardSettings } from './settings';
-import { collectHeatmap, renderHeatmap } from './heatmap';
-import { collectGraph, mountGraph } from './graph';
+import { ChartsState, renderChartsCard } from './charts';
+import { mountGraph } from './graph';
 import { openQuickJumpModal } from './quickJump';
-import { collectRecentNotes, collectRecentTasks, RecentNote, RecentTask, recentSignature } from './recent';
+import { RecentNote, RecentTask } from './recent';
 import { renderRssCard } from './rss';
-import { collectTagCloud, renderTagCloud } from './tags';
+import { renderTagCloud } from './tags';
 
 export const VIEW_TYPE_OM_DASHBOARD = 'om-dashboard';
 
@@ -27,12 +28,13 @@ type SearchHost = App & {
 
 export class OMDashboardView extends ItemView {
 	private readonly settings: OMDashboardSettings;
-	private lastCounts?: DashboardCounts;
 	private lastSignature?: string;
+	private lastData?: DashboardData;
 	private cleanups: Array<() => void> = [];
 	private greetingEl?: HTMLElement;
 	private dateCardEl?: HTMLElement;
 	private autoRefreshTimer?: number;
+	private chartsState: ChartsState = { tab: 'heatmap' };
 
 	constructor(leaf: WorkspaceLeaf, settings: OMDashboardSettings) {
 		super(leaf);
@@ -65,33 +67,21 @@ export class OMDashboardView extends ItemView {
 		this.cleanups = [];
 	}
 
-	/* Rebuild only for settings/date changes; count changes update text in place. */
+	/* Rebuild for settings changes; refresh skips the DOM when the data is unchanged. */
 	rebuild(): void {
-		this.render();
+		this.update(true);
 	}
 
 	refresh(): void {
-		const counts = countDashboard(this.app, this.settings.notesRoot);
-		const heatmap = collectHeatmap(this.app, this.settings);
-		const graph = collectGraph(this.app, this.settings);
-		const notes = collectRecentNotes(this.app, this.settings);
-		const tasks = collectRecentTasks(this.app);
-		const tags = collectTagCloud(this.app);
-		const signature =
-			JSON.stringify(counts) +
-			'|' +
-			JSON.stringify(heatmap.buckets) +
-			'|' +
-			graph.nodes.length +
-			'|' +
-			graph.links.length +
-			'|' +
-			recentSignature(notes, tasks) +
-			'|' +
-			tags.map((item) => `${item.tag}:${item.count}`).join(',');
-		if (this.lastSignature && signature === this.lastSignature) return;
+		this.update(false);
+	}
+
+	private update(force: boolean): void {
+		const data = collectDashboard(this.app, this.settings);
+		const signature = dashboardSignature(data);
+		if (!force && signature === this.lastSignature) return;
 		this.lastSignature = signature;
-		this.lastCounts = counts;
+		this.lastData = data;
 		this.render();
 	}
 
@@ -103,6 +93,9 @@ export class OMDashboardView extends ItemView {
 	}
 
 	private render(): void {
+		const data = this.lastData;
+		if (!data) return;
+
 		for (const fn of this.cleanups) fn();
 		this.cleanups = [];
 
@@ -112,7 +105,8 @@ export class OMDashboardView extends ItemView {
 		root.removeClass('om-effect-snow', 'om-effect-sakura');
 		const effect = normalizeBackgroundEffect(this.settings.backgroundEffect);
 		if (effect !== 'none') root.addClass(`om-effect-${effect}`);
-		root.style.setProperty('--om-accent', this.getAccentColor());
+		const accent = this.getAccentColor();
+		root.style.setProperty('--om-accent', accent);
 		const lang = resolveLanguage(this.settings.language);
 
 		this.renderHero(root, lang);
@@ -120,35 +114,30 @@ export class OMDashboardView extends ItemView {
 		this.dateCardEl = cards.createDiv({ cls: 'om-card om-date-card' });
 		this.renderDateCard(this.dateCardEl, lang);
 		this.renderActionsCard(cards.createDiv({ cls: 'om-card om-actions-card' }), lang);
-		this.renderStatsCard(cards.createDiv({ cls: 'om-card om-stats-card' }), lang);
+		this.renderStatsCard(cards.createDiv({ cls: 'om-card om-stats-card' }), data.counts, lang);
 
-		const heatmapCard = cards.createDiv({ cls: 'om-card om-heatmap-card' });
-		const heatmapData = collectHeatmap(this.app, this.settings);
-		renderHeatmap(heatmapCard, heatmapData.buckets, heatmapData.start, heatmapData.total, lang, t);
+		const chartsCard = cards.createDiv({ cls: 'om-card om-charts-card' });
+		renderChartsCard(chartsCard, data.heatmap, data.monthly, lang, t, this.chartsState);
 
 		const graphCard = cards.createDiv({ cls: 'om-card om-graph-card' });
-		const graphData = collectGraph(this.app, this.settings);
-		const destroy = mountGraph(graphCard, graphData, this.app, lang, t, this.getAccentColor());
+		const destroy = mountGraph(graphCard, data.graph, this.app, lang, t, accent);
 		this.cleanups.push(destroy);
 
-		const recentNotes = collectRecentNotes(this.app, this.settings);
 		this.renderRecentNotesCard(
 			cards.createDiv({ cls: 'om-card om-recent-notes-card' }),
-			recentNotes,
+			data.notes,
 			lang,
 		);
 
-		const recentTasks = collectRecentTasks(this.app);
 		this.renderRecentTasksCard(
 			cards.createDiv({ cls: 'om-card om-recent-tasks-card' }),
-			recentTasks,
+			data.tasks,
 			lang,
 		);
 
-		const tags = collectTagCloud(this.app);
 		renderTagCloud(
 			cards.createDiv({ cls: 'om-card om-tag-cloud-card' }),
-			tags,
+			data.tags,
 			lang,
 			t,
 			(tag) => this.openSearch(`tag:${tag.replace(/^#/, '')}`),
@@ -276,9 +265,7 @@ export class OMDashboardView extends ItemView {
 		}
 	}
 
-	private renderStatsCard(card: HTMLElement, lang: Lang): void {
-		const counts = countDashboard(this.app, this.settings.notesRoot);
-		this.lastCounts = counts;
+	private renderStatsCard(card: HTMLElement, counts: DashboardCounts, lang: Lang): void {
 		card.createDiv({ cls: 'om-card-title', text: t(lang, 'stats') });
 
 		const primary = card.createDiv({ cls: 'om-stat-primary' });

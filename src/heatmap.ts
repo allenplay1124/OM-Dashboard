@@ -1,41 +1,11 @@
-import { App } from 'obsidian';
 import { Lang } from './i18n';
-import { OMDashboardSettings } from './settings';
 
-const WEEKS = 53;
+export const WEEKS = 53;
 
-export function collectHeatmap(app: App, settings: OMDashboardSettings): {
+export interface HeatmapData {
 	buckets: number[];
 	start: Date;
 	total: number;
-} {
-	const root = settings.notesRoot.trim().replace(/^\/+|\/+$/g, '');
-	const prefix = root ? `${root}/` : '';
-
-	const today = new Date();
-	today.setHours(0, 0, 0, 0);
-	const start = new Date(today);
-	start.setDate(start.getDate() - start.getDay() - (WEEKS - 1) * 7);
-
-	const buckets = new Array<number>(WEEKS * 7).fill(0);
-	let total = 0;
-
-	for (const file of app.vault.getMarkdownFiles()) {
-		const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
-		if (frontmatter?.['pm-project'] === true || frontmatter?.['pm-task'] === true) continue;
-		if (prefix && !file.path.startsWith(prefix)) continue;
-
-		const d = new Date(file.stat.ctime);
-		d.setHours(0, 0, 0, 0);
-		if (d < start || d > today) continue;
-		const idx = Math.round((d.getTime() - start.getTime()) / 86400000);
-		if (idx >= 0 && idx < buckets.length) {
-			buckets[idx] = (buckets[idx] ?? 0) + 1;
-			total++;
-		}
-	}
-
-	return { buckets, start, total };
 }
 
 export function renderHeatmap(
@@ -46,9 +16,6 @@ export function renderHeatmap(
 	lang: 'zh-TW' | 'zh-CN' | 'en',
 	t: (lang: Lang, key: string) => string,
 ): void {
-	container.empty();
-	container.createDiv({ cls: 'om-card-title', text: t(lang, 'heatmap') });
-
 	if (total === 0) {
 		container.createDiv({ cls: 'om-heatmap-empty', text: t(lang, 'heatmapEmpty') });
 		return;
